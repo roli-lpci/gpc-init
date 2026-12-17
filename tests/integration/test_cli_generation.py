@@ -1,6 +1,7 @@
 """Integration tests for pc-init CLI generation."""
 
 import importlib.metadata
+import re
 import shlex
 import shutil
 import tomllib
@@ -2170,6 +2171,50 @@ class TestEntryPoint:
 
 
 class TestDetect:
+    @pytest.mark.parametrize(
+        ("fmt", "prompt"),
+        [
+            ("yaml", "prompts/system.md"),
+            ("toml", "prompts/system.txt"),
+            ("yaml", "system_prompt.md"),
+            ("toml", "system_prompt.txt"),
+            ("yaml", "system-prompt.md"),
+            ("toml", "system-prompt.txt"),
+        ],
+    )
+    def test_system_prompt_check_requires_experimental_profile(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fmt: str, prompt: str
+    ) -> None:
+        """Only the opt-in hook checks system prompts, leaving examples alone."""
+        repo = tmp_path / "repo"
+        (repo / "prompts").mkdir(parents=True)
+        (repo / "prompts/README.md").touch()
+        (repo / prompt).touch()
+        monkeypatch.chdir(repo)
+        args = ["--detect", "--format", fmt]
+        for profile in ((), ("--profile", "experimental")):
+            name = "opted-in" if profile else "default"
+            path = tmp_path / f"{name}.{fmt}"
+            result = runner.invoke(app, [*args, *profile, "--output", str(path)])
+            assert result.exit_code == 0, result.output
+            content = path.read_text(encoding="utf-8")
+            config = (
+                yaml.safe_load(content) if fmt == "yaml" else tomllib.loads(content)
+            )
+            checks = [
+                hook
+                for source in config["repos"]
+                for hook in source["hooks"]
+                if hook["id"] == "rule-audit"
+            ]
+            if not profile:
+                assert not checks
+                continue
+            (check,) = checks
+            assert re.search(check["files"], prompt)
+            assert not re.search(check["files"], "prompts/README.md")
+            assert not re.search(check["files"], "prompts/user.txt")
+
     def test_detect_flag_generates_valid_config(self, tmp_path: Path) -> None:
         output = tmp_path / ".pre-commit-config.yaml"
         with (

@@ -1,0 +1,10 @@
+---
+fullname: System prompts
+icon: "💬"
+detect:
+  - file_exists: prompts/system.md
+  - file_exists: prompts/system.txt
+  - file_exists: system_prompt.md
+  - file_exists: system_prompt.txt
+  - file_exists: system-prompt.md
+  - file_exists: system-prompt.txt

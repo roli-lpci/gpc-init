@@ -1,0 +1,11 @@
+---
+repos:
+  - repo: https://github.com/roli-lpci/rule-audit
+    rev: action-v0.1.1  # Includes the rule-audit 0.5.0 Python hook
+    hooks:
+      - id: rule-audit
+        category: experimental
+        description: >-
+          Check staged system prompts for contradictions, coverage gaps and
+          ambiguous priorities. High or critical risk blocks the commit.
+        files: '^(prompts/system|system[-_]prompt)\.(md|txt)$'
